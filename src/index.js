@@ -360,8 +360,8 @@ app.post('/api/stripe/connect-account', async (req, res) => {
 
     const link = await stripe.accountLinks.create({
       account: accountId,
-      refresh_url: `${FRONTEND_URL}/profile?connect=done`,
-      return_url: `${FRONTEND_URL}/profile?connect=done`,
+      refresh_url: `${FRONTEND_URL}/connect-return`,
+      return_url: `${FRONTEND_URL}/connect-return`,
       type: 'account_onboarding',
     });
 
