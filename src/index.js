@@ -368,7 +368,7 @@ app.post('/api/stripe/connect-account', async (req, res) => {
     res.json({ url: link.url });
   } catch (err) {
     console.error('/api/stripe/connect-account error:', err.message);
-    res.status(500).json({ error: 'Failed to create Connect account link' });
+    res.status(500).json({ error: err.message || 'Failed to create Connect account link' });
   }
 });
 
@@ -407,7 +407,7 @@ app.post('/api/stripe/payout', async (req, res) => {
     res.json({ transferred_cents: amount });
   } catch (err) {
     console.error('/api/stripe/payout error:', err.message);
-    res.status(500).json({ error: 'Payout failed' });
+    res.status(500).json({ error: err.message || 'Payout failed' });
   }
 });
 
