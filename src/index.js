@@ -398,6 +398,21 @@ app.post('/api/stripe/connect-status', async (req, res) => {
   }
 });
 
+// Unlinks the seller's Stripe Connect account (so they can reconnect later).
+app.post('/api/stripe/disconnect', async (req, res) => {
+  try {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ stripe_connect_account_id: null, stripe_connect_onboarded: false })
+      .eq('id', req.user.id);
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('/api/stripe/disconnect error:', err.message);
+    res.status(500).json({ error: err.message || 'Failed to disconnect' });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Stripe payout — extract wallet balance to the seller's Connect account.
 // ---------------------------------------------------------------------------
