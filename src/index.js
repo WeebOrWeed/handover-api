@@ -109,6 +109,17 @@ async function handleWebhookEvent(event) {
       }
       break;
     }
+    case 'customer.subscription.updated':
+      await handleSubscriptionUpdated(event.data.object);
+      break;
+    case 'customer.subscription.deleted':
+      await handleSubscriptionDeleted(event.data.object);
+      break;
+    case 'invoice.payment_failed':
+      if (event.data.object && event.data.object.subscription) {
+        await handleSubscriptionDeleted({ id: event.data.object.subscription });
+      }
+      break;
     default:
       break;
   }
@@ -184,6 +195,41 @@ async function handlePremiumSubscribed(session) {
     status: 'paid',
   });
   if (txErr) console.error('subscription transaction insert failed:', txErr.message);
+}
+
+// Keeps premium in sync with the Stripe subscription across renewals and
+// cancellations. `past_due` (grace period) is intentionally left unchanged.
+async function handleSubscriptionUpdated(subscription) {
+  const status = subscription.status;
+  const active = status === 'active' || status === 'trialing';
+  const revoked = status === 'canceled' || status === 'unpaid' || status === 'incomplete_expired';
+  if (!active && !revoked) return;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('stripe_subscription_id', subscription.id)
+    .maybeSingle();
+  if (!profile) return;
+
+  const premiumUntil = subscription.current_period_end
+    ? new Date(subscription.current_period_end * 1000).toISOString()
+    : null;
+
+  const update = active
+    ? { premium: true, premium_until: premiumUntil }
+    : { premium: false, premium_until: null, stripe_subscription_id: null };
+
+  const { error } = await supabase.from('profiles').update(update).eq('id', profile.id);
+  if (error) console.error('subscription update failed:', error.message);
+}
+
+async function handleSubscriptionDeleted(subscription) {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ premium: false, premium_until: null, stripe_subscription_id: null })
+    .eq('stripe_subscription_id', subscription.id);
+  if (error) console.error('subscription delete update failed:', error.message);
 }
 
 // ---------------------------------------------------------------------------
@@ -700,6 +746,9 @@ app.post('/api/refund/request', async (req, res) => {
 
 app.post('/api/refund/:requestId/approve', async (req, res) => {
   try {
+    if (!ADMIN_EMAILS.includes((req.user.email || '').toLowerCase())) {
+      return res.status(403).json({ error: 'Only admins can review refunds' });
+    }
     const { requestId } = req.params;
 
     const { data: refundRequest } = await supabase
@@ -747,6 +796,9 @@ app.post('/api/refund/:requestId/approve', async (req, res) => {
 
 app.post('/api/refund/:requestId/reject', async (req, res) => {
   try {
+    if (!ADMIN_EMAILS.includes((req.user.email || '').toLowerCase())) {
+      return res.status(403).json({ error: 'Only admins can review refunds' });
+    }
     const { requestId } = req.params;
 
     const { data: refundRequest } = await supabase
