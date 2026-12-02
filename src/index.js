@@ -372,6 +372,32 @@ app.post('/api/stripe/connect-account', async (req, res) => {
   }
 });
 
+// Syncs the seller's Connect onboarding status from Stripe (live), so the UI
+// reflects reality even if the account.updated webhook was missed.
+app.post('/api/stripe/connect-status', async (req, res) => {
+  try {
+    const profile = await getProfile(req.user.id);
+    if (!profile) return res.status(404).json({ error: 'Profile not found' });
+    if (!profile.stripe_connect_account_id) return res.json({ onboarded: false });
+
+    const account = await stripe.accounts.retrieve(profile.stripe_connect_account_id);
+    const onboarded = !!(account.charges_enabled && account.details_submitted);
+
+    if (onboarded && !profile.stripe_connect_onboarded) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ stripe_connect_onboarded: true })
+        .eq('id', req.user.id);
+      if (error) console.error('connect-status update failed:', error.message);
+    }
+
+    res.json({ onboarded });
+  } catch (err) {
+    console.error('/api/stripe/connect-status error:', err.message);
+    res.status(500).json({ error: err.message || 'Failed to check Connect status' });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Stripe payout — extract wallet balance to the seller's Connect account.
 // ---------------------------------------------------------------------------
