@@ -23,7 +23,7 @@ async function tryConnect() {
     for (const user of users) {
       const cfg = {
         host, port, user,
-        password: process.env.PGPASSWORD || '2dV%nNy8+&4peLU',
+        password: process.env.PGPASSWORD,
         database: process.env.PGDATABASE || 'postgres',
         ssl: { rejectUnauthorized: false },
         connectionTimeoutMillis: 8000,

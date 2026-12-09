@@ -5,7 +5,7 @@ const client = new pg.Client({
   host: process.env.PGHOST || 'db.bllktluachwroojlruxt.supabase.co',
   port: Number(process.env.PGPORT || 5432),
   user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || '2dV%nNy8+&4peLU',
+  password: process.env.PGPASSWORD,
   database: process.env.PGDATABASE || 'postgres',
   ssl: { rejectUnauthorized: false },
 });
